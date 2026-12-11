@@ -16,6 +16,7 @@ mod game;
 mod math_utils;
 mod render;
 mod settings;
+mod stats;
 
 fn main() {
     let cli = config::Cli::parse();

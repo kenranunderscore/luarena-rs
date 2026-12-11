@@ -11,6 +11,7 @@ use crate::character::{self, Character, MovementDirection};
 use crate::config::BattleConfiguration;
 use crate::math_utils::{self, Point, Sector, HALF_PI};
 use crate::settings::*;
+use crate::stats;
 
 #[derive(PartialEq, Eq, Debug, Clone, Copy)]
 pub struct AttackId(usize);
@@ -184,18 +185,6 @@ impl Game {
 
     pub fn character(&mut self, meta: &character::Meta) -> &mut Character {
         self.impls.get_mut(meta).unwrap()
-    }
-
-    pub fn print_stats(&self) {
-        println!("  Rounds won:");
-        for (meta, character_state) in self.characters.iter() {
-            let stats = &character_state.stats;
-            println!(
-                "    {}: {} rounds won",
-                meta.display_name(),
-                stats.rounds_won
-            );
-        }
     }
 }
 
@@ -590,7 +579,6 @@ fn advance_game_state(game: &mut Game, events: &[GameEvent]) {
             GameEvent::RoundEnded(opt_winner) => match opt_winner {
                 Some(winner) => {
                     game.round_state = RoundState::Won(winner.clone());
-                    game.character_state(winner).stats.rounds_won += 1;
                 }
                 None => game.round_state = RoundState::Draw,
             },
@@ -759,6 +747,7 @@ impl StepEvents {
 pub fn step(
     game: &mut Game,
     event_manager: &mut EventManager,
+    stats_collector: &mut stats::Collector,
     // FIXME: use custom type and pass in different, compile time-known
     // implementations
     game_writer: Option<&mpsc::Sender<StepEvents>>,
@@ -772,6 +761,7 @@ pub fn step(
     let step_events: &StepEvents = &event_manager.current_events();
     advance_game_state(game, &step_events.events);
     run_characters(game, &step_events.events)?;
+    stats_collector.observe(&step_events.events);
 
     if let Some(writer) = game_writer {
         writer.send(step_events.clone()).unwrap();
@@ -783,6 +773,7 @@ pub fn run_round(
     game: &mut Game,
     round: Round,
     event_manager: &mut EventManager,
+    stats_collector: &mut stats::Collector,
     delay: &std::time::Duration,
     game_writer: &mpsc::Sender<StepEvents>,
     cancel: &Arc<AtomicBool>,
@@ -794,7 +785,7 @@ pub fn run_round(
         }
 
         std::thread::sleep(*delay);
-        step(game, event_manager, Some(game_writer))?;
+        step(game, event_manager, stats_collector, Some(game_writer))?;
         match game.round_state {
             RoundState::Ongoing => {}
             RoundState::Won(ref meta) => {
@@ -853,6 +844,7 @@ pub fn run_game(
     cancel: Arc<AtomicBool>,
 ) -> Result<(), GameError> {
     let mut event_manager = EventManager::new(EventRemembrance::Forget);
+    let mut stats_collector = stats::Collector::new();
     for round in 1..=battle_configuration.rounds {
         if cancel.load(Ordering::Relaxed) {
             println!("Game cancelled");
@@ -862,13 +854,14 @@ pub fn run_game(
             game,
             Round(round),
             &mut event_manager,
+            &mut stats_collector,
             delay,
             &game_writer,
             &cancel,
         )?;
     }
     println!("GAME OVER");
-    game.print_stats();
+    stats_collector.print();
     Ok(())
 }
 
@@ -876,10 +869,11 @@ pub fn run_round_headless(
     game: &mut Game,
     round: Round,
     event_manager: &mut EventManager,
+    stats_collector: &mut stats::Collector,
 ) -> Result<(), GameError> {
     game.init_round(round, event_manager);
     loop {
-        step(game, event_manager, None)?;
+        step(game, event_manager, stats_collector, None)?;
         match game.round_state {
             RoundState::Ongoing => {}
             RoundState::Won(ref meta) => {
@@ -897,7 +891,7 @@ pub fn run_round_headless(
         }
     }
     println!("GAME OVER");
-    game.print_stats();
+    stats_collector.print();
     Ok(())
 }
 
@@ -906,8 +900,9 @@ pub fn run_game_headless(
     battle_configuration: BattleConfiguration,
 ) -> Result<(), GameError> {
     let mut event_manager = EventManager::new(EventRemembrance::Forget);
+    let mut stats_collector = stats::Collector::new();
     for round in 1..=battle_configuration.rounds {
-        run_round_headless(game, Round(round), &mut event_manager)?;
+        run_round_headless(game, Round(round), &mut event_manager, &mut stats_collector)?;
     }
     Ok(())
 }
