@@ -844,7 +844,9 @@ pub fn run_game(
     cancel: Arc<AtomicBool>,
 ) -> Result<(), GameError> {
     let mut event_manager = EventManager::new(EventRemembrance::Forget);
-    let mut stats_collector = stats::Collector::new();
+    // FIXME: don't clone here, use an iterator maybe?
+    let metas: Vec<character::Meta> = game.characters.keys().cloned().collect();
+    let mut stats_collector = stats::Collector::new(&metas);
     for round in 1..=battle_configuration.rounds {
         if cancel.load(Ordering::Relaxed) {
             println!("Game cancelled");
@@ -900,7 +902,8 @@ pub fn run_game_headless(
     battle_configuration: BattleConfiguration,
 ) -> Result<(), GameError> {
     let mut event_manager = EventManager::new(EventRemembrance::Forget);
-    let mut stats_collector = stats::Collector::new();
+    let metas: Vec<character::Meta> = game.characters.keys().cloned().collect();
+    let mut stats_collector = stats::Collector::new(&metas);
     for round in 1..=battle_configuration.rounds {
         run_round_headless(game, Round(round), &mut event_manager, &mut stats_collector)?;
     }
