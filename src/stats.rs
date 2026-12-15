@@ -23,9 +23,9 @@ pub struct Collector {
 }
 
 impl Collector {
-    pub fn new(characters: &[character::Meta]) -> Self {
+    pub fn new<'a>(characters: impl IntoIterator<Item = &'a character::Meta>) -> Self {
         Self {
-            characters: characters.to_vec(),
+            characters: characters.into_iter().cloned().collect(),
             rounds: vec![],
         }
     }
