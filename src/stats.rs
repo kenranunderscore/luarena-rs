@@ -8,6 +8,7 @@ pub struct RoundStats {
     pub shots: u32,
     pub hits: u32,
     pub damage_dealt: f32,
+    pub won: bool,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -15,6 +16,7 @@ pub struct GameStats {
     pub shots: u32,
     pub hits: u32,
     pub damage_dealt: f32,
+    pub wins: u32,
 }
 
 pub struct Collector {
@@ -40,6 +42,9 @@ impl Collector {
                 stats.shots += round_stats.shots;
                 stats.hits += round_stats.hits;
                 stats.damage_dealt += round_stats.damage_dealt;
+                if round_stats.won {
+                    stats.wins += 1;
+                }
             }
             m.insert(character.clone(), stats);
         }
@@ -64,6 +69,9 @@ impl Collector {
                     let stats = self.current_round(owner);
                     stats.hits += 1;
                     stats.damage_dealt += 100.0;
+                }
+                GameEvent::RoundEnded(Some(winner)) => {
+                    self.current_round(winner).won = true;
                 }
                 _ => {}
             }
@@ -100,7 +108,8 @@ impl Collector {
                 stats.shots,
                 stats.hits,
                 stats.damage_dealt,
-            )
+            );
+            println!("    Wins: {}", stats.wins);
         }
     }
 }
