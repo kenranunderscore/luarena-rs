@@ -1,9 +1,8 @@
 use std::collections::HashMap;
-use std::sync::mpsc::Receiver;
 
 use raylib::prelude::*;
 
-use crate::game::{GameEvent, StepEvents};
+use crate::game::{AttackId, GameEvent};
 use crate::math_utils::Point;
 use crate::{character, math_utils, settings::*};
 
@@ -45,15 +44,15 @@ impl CharacterData {
     }
 }
 
+#[derive(Default)]
 struct GameData {
     characters: HashMap<character::Meta, CharacterData>,
+    attacks: HashMap<AttackId, Point>,
 }
 
 impl GameData {
     fn new() -> Self {
-        Self {
-            characters: HashMap::new(),
-        }
+        Self::default()
     }
 
     fn character(&mut self, meta: &character::Meta) -> &mut CharacterData {
@@ -173,24 +172,22 @@ fn draw_attack(d: &mut RaylibDrawHandle, attack: &Point) {
     );
 }
 
-pub struct GameRenderer<'a> {
-    event_stream: &'a Receiver<StepEvents>,
+pub struct GameRenderer {
     state: GameData,
 }
 
-impl<'a> GameRenderer<'a> {
-    pub fn new(event_stream: &'a Receiver<StepEvents>) -> Self {
+impl GameRenderer {
+    pub fn new() -> Self {
         Self {
-            event_stream,
             state: GameData::new(),
         }
     }
 
-    fn process_event(&mut self, d: &mut RaylibDrawHandle, event: GameEvent) {
+    pub fn process_event(&mut self, event: GameEvent) {
         match event {
             GameEvent::Tick(_) => {}
             GameEvent::RoundStarted(_, characters) => {
-                self.state.characters = HashMap::new();
+                self.state = GameData::default();
                 for (meta, pos) in characters.iter() {
                     self.state
                         .characters
@@ -215,30 +212,22 @@ impl<'a> GameRenderer<'a> {
                 let character = self.state.character(&meta);
                 character.arms_heading = character.arms_heading + delta;
             }
-            GameEvent::Hit(_, _, _, _) => {}
-            GameEvent::AttackAdvanced(_, pos) => draw_attack(d, &pos),
-            GameEvent::AttackMissed(_) => {}
-            GameEvent::AttackCreated(_, a) => draw_attack(d, &a.pos),
+            GameEvent::Hit(id, _, _, _) => {
+                self.state.attacks.remove(&id);
+            }
+            GameEvent::AttackAdvanced(id, pos) => {
+                let attack_pos = self.state.attacks.get_mut(&id).unwrap();
+                *attack_pos = pos;
+            }
+            GameEvent::AttackMissed(id) => {
+                self.state.attacks.remove(&id);
+            }
+            GameEvent::AttackCreated(_, a) => {
+                self.state.attacks.insert(a.id, a.pos);
+            }
             GameEvent::CharacterDied(meta) => {
                 self.state.characters.remove(&meta);
             }
-        }
-    }
-
-    pub fn step(&mut self, rl: &mut RaylibHandle, rl_thread: &RaylibThread) {
-        let mut d = rl.begin_drawing(rl_thread);
-        match self.event_stream.try_recv() {
-            Ok(step_events) => {
-                for event in step_events.events.into_iter() {
-                    self.process_event(&mut d, event);
-                }
-
-                d.draw_fps(5, 5);
-                d.clear_background(raylib::prelude::Color::BLACK);
-                self.draw(&mut d);
-            }
-            // Sender is gone, which is expected if the game has ended
-            Err(_) => {}
         }
     }
 
@@ -248,7 +237,12 @@ impl<'a> GameRenderer<'a> {
         }
     }
 
-    fn draw(&self, d: &mut RaylibDrawHandle) {
+    pub fn draw(&self, d: &mut RaylibDrawHandle) {
+        d.clear_background(raylib::prelude::Color::BLACK);
         self.draw_characters(d);
+        for pos in self.state.attacks.values() {
+            draw_attack(d, pos);
+        }
+        d.draw_fps(5, 5);
     }
 }

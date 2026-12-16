@@ -13,7 +13,7 @@ use crate::math_utils::{self, Point, Sector, HALF_PI};
 use crate::settings::*;
 use crate::stats;
 
-#[derive(PartialEq, Eq, Debug, Clone, Copy)]
+#[derive(PartialEq, Eq, Debug, Clone, Copy, Hash)]
 pub struct AttackId(usize);
 
 #[derive(Clone, Debug)]

@@ -83,16 +83,23 @@ where
     let cancel = Arc::new(AtomicBool::new(false));
     let game_thread = run(game_writer, &cancel);
 
-    let (mut rl, thread) = raylib::init()
+    let (mut rl, rl_thread) = raylib::init()
         .log_level(raylib::ffi::TraceLogLevel::LOG_WARNING)
         .size(WIDTH, HEIGHT)
         .title("hello world")
         .msaa_4x()
         .build();
     rl.set_target_fps(120);
-    let mut renderer = GameRenderer::new(&game_reader);
+    let mut renderer = GameRenderer::new();
     while !rl.window_should_close() && !game_thread.is_finished() {
-        renderer.step(&mut rl, &thread);
+        if let Ok(step_events) = game_reader.try_recv() {
+            step_events
+                .events
+                .into_iter()
+                .for_each(|e| renderer.process_event(e));
+        }
+        let mut d = rl.begin_drawing(&rl_thread);
+        renderer.draw(&mut d);
     }
 
     if game_thread.is_finished() {
