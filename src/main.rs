@@ -9,6 +9,8 @@ use game::*;
 use render::GameRenderer;
 use settings::*;
 
+use crate::render::load_sprite;
+
 mod character;
 mod color;
 mod config;
@@ -18,7 +20,7 @@ mod render;
 mod settings;
 mod stats;
 
-fn main() {
+fn main() -> Result<(), String> {
     let cli = config::Cli::parse();
     match cli.mode {
         config::Mode::Battle {
@@ -39,7 +41,7 @@ fn main() {
                         let delay = Duration::from_millis(7);
                         run_game(&mut game, battle_configuration, &delay, writer, cancel)
                     })
-                });
+                })?;
             }
         }
         config::Mode::Replay { recording } => with_gui(|writer, cancel| {
@@ -49,8 +51,9 @@ fn main() {
                 let delay = Duration::from_millis(5);
                 run_replay(&recording, writer, &delay, cancel)
             })
-        }),
+        })?,
     };
+    Ok(())
 }
 
 fn run_replay(
@@ -74,7 +77,7 @@ fn run_replay(
     Ok(())
 }
 
-fn with_gui<F, Err>(run: F)
+fn with_gui<F, Err>(run: F) -> Result<(), String>
 where
     F: Fn(mpsc::Sender<StepEvents>, &Arc<AtomicBool>) -> std::thread::JoinHandle<Result<(), Err>>,
     Err: std::fmt::Debug,
@@ -90,7 +93,8 @@ where
         .msaa_4x()
         .build();
     rl.set_target_fps(120);
-    let mut renderer = GameRenderer::new();
+    let t = load_sprite(&mut rl, &rl_thread)?;
+    let mut renderer = GameRenderer::new(t);
     while !rl.window_should_close() && !game_thread.is_finished() {
         if let Ok(step_events) = game_reader.try_recv() {
             step_events
@@ -111,4 +115,5 @@ where
         cancel.store(true, std::sync::atomic::Ordering::Relaxed);
         let _ = game_thread.join();
     }
+    Ok(())
 }
