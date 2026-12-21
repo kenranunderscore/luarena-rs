@@ -6,6 +6,10 @@ use crate::game::{AttackId, GameEvent};
 use crate::math_utils::Point;
 use crate::{character, math_utils, settings::*};
 
+const FRAME_COUNT: u8 = 3;
+const FRAME_DURATION: u8 = 7;
+const SPRITE_SIZE: f32 = 16.0;
+
 const VISION_COLOR: Color = Color {
     r: 150,
     g: 150,
@@ -28,6 +32,7 @@ struct CharacterData {
     heading: f32,
     head_heading: f32,
     arms_heading: f32,
+    frame: u8,
 }
 
 impl CharacterData {
@@ -40,6 +45,7 @@ impl CharacterData {
             heading: 0.0,
             head_heading: 0.0,
             arms_heading: 0.0,
+            frame: 0,
         }
     }
 }
@@ -171,7 +177,16 @@ impl GameRenderer {
 
     pub fn process_event(&mut self, event: GameEvent) {
         match event {
-            GameEvent::Tick(_) => {}
+            GameEvent::Tick(_) => {
+                for (_, character) in self.state.characters.iter_mut() {
+                    if character.frame > 0 {
+                        // NOTE: depending on the kind of attack, we need to
+                        // read/know its values here, so we don't animate for
+                        // longer than there's time until the next attack starts
+                        character.frame = (character.frame + 1) % (FRAME_DURATION * FRAME_COUNT);
+                    }
+                }
+            }
             GameEvent::RoundStarted(_, characters) => {
                 self.state = GameData::default();
                 for (meta, pos) in characters.iter() {
@@ -208,8 +223,9 @@ impl GameRenderer {
             GameEvent::AttackMissed(id) => {
                 self.state.attacks.remove(&id);
             }
-            GameEvent::AttackCreated(_, a) => {
+            GameEvent::AttackCreated(owner, a) => {
                 self.state.attacks.insert(a.id, a.pos);
+                self.state.character(&owner).frame = 1;
             }
             GameEvent::CharacterDied(meta) => {
                 self.state.characters.remove(&meta);
@@ -223,11 +239,10 @@ impl GameRenderer {
         draw_character_vision(d, x, y, character.heading + character.head_heading);
         draw_character_arms(d, x, y, character.heading + character.arms_heading);
         draw_heading(d, x, y, character.heading, &character.color);
-        // draw_character_body(d, x, y, &character.color);
         draw_character_sprite(
             d,
             &self.t,
-            character.heading as usize % 3,
+            character.frame,
             character.x,
             character.y,
             character.heading,
@@ -263,16 +278,15 @@ pub fn load_sprite(rl: &mut RaylibHandle, rl_thread: &RaylibThread) -> Result<Te
 fn draw_character_sprite(
     d: &mut RaylibDrawHandle,
     t: &Texture2D,
-    frame: usize,
+    frame: u8,
     x: f32,
     y: f32,
     heading: f32,
     _: Color,
 ) {
-    const FRAME_COUNT: usize = 10;
-    const SPRITE_SIZE: f32 = 16.0;
     let scale = CHARACTER_RADIUS / 8.0;
-    let src_x = (frame % FRAME_COUNT) as f32 * SPRITE_SIZE;
+    let frame_index = frame / FRAME_DURATION;
+    let src_x = frame_index as f32 * SPRITE_SIZE;
     let dest_rec = Rectangle::new(x, y, scale * SPRITE_SIZE, scale * SPRITE_SIZE);
     let origin = Vector2::new(scale * 7.5, scale * 10.5);
     let source_rec = Rectangle::new(src_x, 0.0, SPRITE_SIZE, SPRITE_SIZE);
