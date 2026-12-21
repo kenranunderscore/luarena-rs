@@ -14,3 +14,8 @@ wasmtime-wasi = "26.0.1"
 [dependencies.mlua]
 version = "0.9.9"
 features = ["lua54", "vendored"]
+
+[dev-dependencies]
+float_eq = "1.0.1"
+quickcheck = "1.1.0"
+quickcheck_macros = "1.2.0"
