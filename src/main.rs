@@ -1,6 +1,10 @@
 use std::{
     path::Path,
-    sync::{atomic::AtomicBool, mpsc, Arc},
+    sync::{
+        atomic::AtomicBool,
+        mpsc::{self, TryRecvError},
+        Arc,
+    },
     time::Duration,
 };
 
@@ -95,12 +99,17 @@ where
     rl.set_target_fps(120);
     let t = load_sprite(&mut rl, &rl_thread)?;
     let mut renderer = GameRenderer::new(t);
-    while !rl.window_should_close() && !game_thread.is_finished() {
-        if let Ok(step_events) = game_reader.try_recv() {
-            step_events
+    let mut done = false;
+    while !rl.window_should_close() && !done {
+        match game_reader.try_recv() {
+            Ok(step_events) => step_events
                 .events
                 .into_iter()
-                .for_each(|e| renderer.process_event(e));
+                .for_each(|e| renderer.process_event(e)),
+            Err(TryRecvError::Empty) => {}
+            Err(TryRecvError::Disconnected) => {
+                done = true;
+            }
         }
         let mut d = rl.begin_drawing(&rl_thread);
         renderer.draw(&mut d);
