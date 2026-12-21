@@ -97,8 +97,9 @@ where
         .msaa_4x()
         .build();
     rl.set_target_fps(120);
-    let t = load_sprite(&mut rl, &rl_thread)?;
-    let mut renderer = GameRenderer::new(t);
+    let archer_sheet = load_sprite(&mut rl, &rl_thread, "assets/sprites/archer_sheet.png")?;
+    let arrow_sheet = load_sprite(&mut rl, &rl_thread, "assets/sprites/arrow_sheet.png")?;
+    let mut renderer = GameRenderer::new(archer_sheet, arrow_sheet);
     let mut done = false;
     while !rl.window_should_close() && !done {
         match game_reader.try_recv() {

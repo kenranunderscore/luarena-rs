@@ -35,6 +35,12 @@ struct CharacterData {
     frame: u8,
 }
 
+struct AttackData {
+    x: f32,
+    y: f32,
+    heading: f32,
+}
+
 impl CharacterData {
     fn new(meta: &character::Meta, p: &Point) -> Self {
         Self {
@@ -53,7 +59,7 @@ impl CharacterData {
 #[derive(Default)]
 struct GameData {
     characters: HashMap<character::Meta, CharacterData>,
-    attacks: HashMap<AttackId, Point>,
+    attacks: HashMap<AttackId, AttackData>,
 }
 
 impl GameData {
@@ -152,26 +158,18 @@ fn draw_character_name<'a>(d: &mut RaylibDrawHandle, name: &str, x: i32, y: i32,
     );
 }
 
-fn draw_attack(d: &mut RaylibDrawHandle, attack: &Point) {
-    let attack_color = Color::GOLDENROD;
-    d.draw_circle(
-        attack.x.round() as i32,
-        attack.y.round() as i32,
-        ATTACK_RADIUS,
-        attack_color,
-    );
-}
-
 pub struct GameRenderer {
     state: GameData,
-    t: Texture2D,
+    archer_sheet: Texture2D,
+    arrow_sheet: Texture2D,
 }
 
 impl GameRenderer {
-    pub fn new(t: Texture2D) -> Self {
+    pub fn new(archer_sheet: Texture2D, arrow_sheet: Texture2D) -> Self {
         Self {
             state: GameData::new(),
-            t: t,
+            archer_sheet,
+            arrow_sheet,
         }
     }
 
@@ -217,14 +215,22 @@ impl GameRenderer {
                 self.state.attacks.remove(&id);
             }
             GameEvent::AttackAdvanced(id, pos) => {
-                let attack_pos = self.state.attacks.get_mut(&id).unwrap();
-                *attack_pos = pos;
+                let attack = self.state.attacks.get_mut(&id).unwrap();
+                attack.x = pos.x;
+                attack.y = pos.y;
             }
             GameEvent::AttackMissed(id) => {
                 self.state.attacks.remove(&id);
             }
             GameEvent::AttackCreated(owner, a) => {
-                self.state.attacks.insert(a.id, a.pos);
+                self.state.attacks.insert(
+                    a.id,
+                    AttackData {
+                        x: a.pos.x,
+                        y: a.pos.y,
+                        heading: a.heading,
+                    },
+                );
                 self.state.character(&owner).frame = 1;
             }
             GameEvent::CharacterDied(meta) => {
@@ -241,7 +247,7 @@ impl GameRenderer {
         draw_heading(d, x, y, character.heading, &character.color);
         draw_character_sprite(
             d,
-            &self.t,
+            &self.archer_sheet,
             character.frame,
             character.x,
             character.y,
@@ -257,19 +263,38 @@ impl GameRenderer {
         }
     }
 
+    fn draw_attack(&self, d: &mut RaylibDrawHandle, attack: &AttackData) {
+        const SCALE: f32 = CHARACTER_RADIUS / 8.0;
+        const ORIGIN: Vector2 = Vector2::new(SCALE * 7.5, SCALE * 10.5);
+        let source_rec = Rectangle::new(0.0, 0.0, SPRITE_SIZE, SPRITE_SIZE);
+        let dest_rec = Rectangle::new(attack.x, attack.y, SCALE * SPRITE_SIZE, SCALE * SPRITE_SIZE);
+        d.draw_texture_pro(
+            &self.arrow_sheet,
+            source_rec,
+            dest_rec,
+            ORIGIN,
+            attack.heading.to_degrees(),
+            Color::WHITE,
+        );
+    }
+
     pub fn draw(&self, d: &mut RaylibDrawHandle) {
         d.clear_background(raylib::prelude::Color::BLACK);
         self.draw_characters(d);
-        for pos in self.state.attacks.values() {
-            draw_attack(d, pos);
+        for attack in self.state.attacks.values() {
+            self.draw_attack(d, attack);
         }
         d.draw_fps(5, 5);
     }
 }
 
-pub fn load_sprite(rl: &mut RaylibHandle, rl_thread: &RaylibThread) -> Result<Texture2D, String> {
+pub fn load_sprite(
+    rl: &mut RaylibHandle,
+    rl_thread: &RaylibThread,
+    filename: &str,
+) -> Result<Texture2D, String> {
     let sheet = rl
-        .load_texture(rl_thread, "assets/sprites/archer_sheet.png")
+        .load_texture(rl_thread, filename)
         .map_err(|e| e.to_string())?;
     sheet.set_texture_filter(rl_thread, TextureFilter::TEXTURE_FILTER_POINT);
     Ok(sheet)
@@ -284,17 +309,17 @@ fn draw_character_sprite(
     heading: f32,
     _: Color,
 ) {
-    let scale = CHARACTER_RADIUS / 8.0;
+    const SCALE: f32 = CHARACTER_RADIUS / 8.0;
+    const ORIGIN: Vector2 = Vector2::new(SCALE * 7.5, SCALE * 10.5);
     let frame_index = frame / FRAME_DURATION;
     let src_x = frame_index as f32 * SPRITE_SIZE;
-    let dest_rec = Rectangle::new(x, y, scale * SPRITE_SIZE, scale * SPRITE_SIZE);
-    let origin = Vector2::new(scale * 7.5, scale * 10.5);
+    let dest_rec = Rectangle::new(x, y, SCALE * SPRITE_SIZE, SCALE * SPRITE_SIZE);
     let source_rec = Rectangle::new(src_x, 0.0, SPRITE_SIZE, SPRITE_SIZE);
     d.draw_texture_pro(
         t,
         source_rec,
         dest_rec,
-        origin,
+        ORIGIN,
         heading.to_degrees(),
         Color::WHITE,
     );
