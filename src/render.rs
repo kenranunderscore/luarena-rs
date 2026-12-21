@@ -146,10 +146,6 @@ fn draw_character_name<'a>(d: &mut RaylibDrawHandle, name: &str, x: i32, y: i32,
     );
 }
 
-fn draw_character_body<'a>(d: &mut RaylibDrawHandle, x: i32, y: i32, color: &Color) {
-    d.draw_circle(x, y, CHARACTER_RADIUS as f32, color);
-}
-
 fn draw_attack(d: &mut RaylibDrawHandle, attack: &Point) {
     let attack_color = Color::GOLDENROD;
     d.draw_circle(
@@ -257,10 +253,8 @@ impl GameRenderer {
 }
 
 pub fn load_sprite(rl: &mut RaylibHandle, rl_thread: &RaylibThread) -> Result<Texture2D, String> {
-    let image = Image::load_image("assets/sprites/archer_sheet.png").map_err(|e| e.to_string())?;
-    // FIXME: can I load it directly from file?
     let sheet = rl
-        .load_texture_from_image(rl_thread, &image)
+        .load_texture(rl_thread, "assets/sprites/archer_sheet.png")
         .map_err(|e| e.to_string())?;
     sheet.set_texture_filter(rl_thread, TextureFilter::TEXTURE_FILTER_POINT);
     Ok(sheet)
@@ -273,7 +267,7 @@ fn draw_character_sprite(
     x: f32,
     y: f32,
     heading: f32,
-    color: Color,
+    _: Color,
 ) {
     const FRAME_COUNT: usize = 10;
     const SPRITE_SIZE: f32 = 16.0;
