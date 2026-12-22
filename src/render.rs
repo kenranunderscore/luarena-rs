@@ -174,6 +174,13 @@ fn draw_health_bar(d: &mut RaylibDrawHandle, character: &CharacterData) {
     );
     let health_percent = character.hp / INITIAL_HP;
     let health_width = (width - 2.0 * BORDER_THICKNESS - 2.0) * health_percent;
+    let health_color = if health_percent <= 0.3 {
+        Color::RED
+    } else if health_percent <= 0.75 {
+        Color::ORANGE
+    } else {
+        Color::GREEN
+    };
     d.draw_rectangle_rec(
         Rectangle::new(
             x + BORDER_THICKNESS + 1.0,
@@ -181,7 +188,7 @@ fn draw_health_bar(d: &mut RaylibDrawHandle, character: &CharacterData) {
             health_width,
             THICKNESS - 2.0 * BORDER_THICKNESS - 2.0,
         ),
-        Color::RED,
+        health_color,
     );
 }
 
