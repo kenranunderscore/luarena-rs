@@ -33,6 +33,7 @@ struct CharacterData {
     head_heading: f32,
     arms_heading: f32,
     frame: u8,
+    hp: f32,
 }
 
 struct AttackData {
@@ -52,6 +53,7 @@ impl CharacterData {
             head_heading: 0.0,
             arms_heading: 0.0,
             frame: 0,
+            hp: INITIAL_HP,
         }
     }
 }
@@ -147,7 +149,7 @@ fn to_raylib_color(color: &crate::color::Color) -> Color {
     }
 }
 
-fn draw_character_name<'a>(d: &mut RaylibDrawHandle, name: &str, x: i32, y: i32, font_size: i32) {
+fn draw_character_name(d: &mut RaylibDrawHandle, name: &str, x: i32, y: i32, font_size: i32) {
     let w = d.measure_text(name, font_size);
     d.draw_text(
         name,
@@ -155,6 +157,31 @@ fn draw_character_name<'a>(d: &mut RaylibDrawHandle, name: &str, x: i32, y: i32,
         y + CHARACTER_RADIUS as i32 + font_size,
         font_size,
         TEXT_COLOR,
+    );
+}
+
+fn draw_health_bar(d: &mut RaylibDrawHandle, character: &CharacterData) {
+    const THICKNESS: f32 = 8.0;
+    const BORDER_THICKNESS: f32 = 1.0;
+    const HORIZONTAL_OVERFLOW: f32 = 5.0;
+    let x = character.x - CHARACTER_RADIUS - HORIZONTAL_OVERFLOW;
+    let y = character.y - CHARACTER_RADIUS - THICKNESS - 8.0;
+    let width = 2.0 * CHARACTER_RADIUS + 2.0 * HORIZONTAL_OVERFLOW;
+    d.draw_rectangle_lines_ex(
+        Rectangle::new(x, y, width, THICKNESS),
+        BORDER_THICKNESS,
+        Color::GREEN,
+    );
+    let health_percent = character.hp / INITIAL_HP;
+    let health_width = (width - 2.0 * BORDER_THICKNESS - 2.0) * health_percent;
+    d.draw_rectangle_rec(
+        Rectangle::new(
+            x + BORDER_THICKNESS + 1.0,
+            y + BORDER_THICKNESS + 1.0,
+            health_width,
+            THICKNESS - 2.0 * BORDER_THICKNESS - 2.0,
+        ),
+        Color::RED,
     );
 }
 
@@ -211,8 +238,9 @@ impl GameRenderer {
                 let character = self.state.character(&meta);
                 character.arms_heading = character.arms_heading + delta;
             }
-            GameEvent::Hit(id, _, _, _) => {
+            GameEvent::Hit(id, _, victim, _) => {
                 self.state.attacks.remove(&id);
+                self.state.character(&victim).hp -= ATTACK_DAMAGE;
             }
             GameEvent::AttackAdvanced(id, pos) => {
                 let attack = self.state.attacks.get_mut(&id).unwrap();
@@ -255,6 +283,7 @@ impl GameRenderer {
             character.color,
         );
         draw_character_name(d, &character.display_name, x, y, 18);
+        draw_health_bar(d, &character);
     }
 
     fn draw_characters(&self, d: &mut RaylibDrawHandle) {
