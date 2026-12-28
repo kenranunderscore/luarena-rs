@@ -7,8 +7,10 @@ use crate::math_utils::Point;
 use crate::{character, math_utils, settings::*};
 
 const FRAME_COUNT: u8 = 3;
+const ARROW_FRAME_COUNT: u8 = 7;
 const FRAME_DURATION: u8 = 7;
 const SPRITE_SIZE: f32 = 16.0;
+const SPRITE_SCALE: f32 = CHARACTER_RADIUS / 8.0;
 
 const VISION_COLOR: Color = Color {
     r: 150,
@@ -32,14 +34,15 @@ struct CharacterData {
     heading: f32,
     head_heading: f32,
     arms_heading: f32,
-    frame: u8,
     hp: f32,
+    frame: u8,
 }
 
 struct AttackData {
     x: f32,
     y: f32,
     heading: f32,
+    frame: u8,
 }
 
 impl CharacterData {
@@ -214,12 +217,17 @@ impl GameRenderer {
     pub fn process_event(&mut self, event: GameEvent) {
         match event {
             GameEvent::Tick(_) => {
-                for (_, character) in self.state.characters.iter_mut() {
+                for character in self.state.characters.values_mut() {
                     if character.frame > 0 {
                         // NOTE: depending on the kind of attack, we need to
                         // read/know its values here, so we don't animate for
                         // longer than there's time until the next attack starts
                         character.frame = (character.frame + 1) % (FRAME_DURATION * FRAME_COUNT);
+                    }
+                }
+                for attack in self.state.attacks.values_mut() {
+                    if attack.frame > 0 {
+                        attack.frame = (attack.frame + 1) % (FRAME_DURATION * ARROW_FRAME_COUNT);
                     }
                 }
             }
@@ -268,6 +276,7 @@ impl GameRenderer {
                         x: a.pos.x,
                         y: a.pos.y,
                         heading: a.heading,
+                        frame: 0,
                     },
                 );
                 self.state.character(&owner).frame = 1;
@@ -303,11 +312,21 @@ impl GameRenderer {
         }
     }
 
-    fn draw_attack(&self, d: &mut RaylibDrawHandle, attack: &AttackData) {
-        const SCALE: f32 = CHARACTER_RADIUS / 8.0;
-        const ORIGIN: Vector2 = Vector2::new(SCALE * 7.5, SCALE * 10.5);
-        let source_rec = Rectangle::new(0.0, 0.0, SPRITE_SIZE, SPRITE_SIZE);
-        let dest_rec = Rectangle::new(attack.x, attack.y, SCALE * SPRITE_SIZE, SCALE * SPRITE_SIZE);
+    fn draw_attack_sprite(&self, d: &mut RaylibDrawHandle, attack: &AttackData) {
+        const ORIGIN: Vector2 = Vector2::new(SPRITE_SCALE * 7.5, SPRITE_SCALE * 10.5);
+        let frame_index = attack.frame / FRAME_DURATION;
+        let source_rec = Rectangle::new(
+            frame_index as f32 * SPRITE_SIZE,
+            0.0,
+            SPRITE_SIZE,
+            SPRITE_SIZE,
+        );
+        let dest_rec = Rectangle::new(
+            attack.x,
+            attack.y,
+            SPRITE_SCALE * SPRITE_SIZE,
+            SPRITE_SCALE * SPRITE_SIZE,
+        );
         d.draw_texture_pro(
             &self.arrow_sheet,
             source_rec,
@@ -322,7 +341,7 @@ impl GameRenderer {
         d.clear_background(raylib::prelude::Color::BLACK);
         self.draw_characters(d);
         for attack in self.state.attacks.values() {
-            self.draw_attack(d, attack);
+            self.draw_attack_sprite(d, attack);
         }
         d.draw_fps(5, 5);
     }
@@ -349,11 +368,10 @@ fn draw_character_sprite(
     heading: f32,
     _: Color,
 ) {
-    const SCALE: f32 = CHARACTER_RADIUS / 8.0;
-    const ORIGIN: Vector2 = Vector2::new(SCALE * 7.5, SCALE * 10.5);
+    const ORIGIN: Vector2 = Vector2::new(SPRITE_SCALE * 7.5, SPRITE_SCALE * 10.5);
     let frame_index = frame / FRAME_DURATION;
     let src_x = frame_index as f32 * SPRITE_SIZE;
-    let dest_rec = Rectangle::new(x, y, SCALE * SPRITE_SIZE, SCALE * SPRITE_SIZE);
+    let dest_rec = Rectangle::new(x, y, SPRITE_SCALE * SPRITE_SIZE, SPRITE_SCALE * SPRITE_SIZE);
     let source_rec = Rectangle::new(src_x, 0.0, SPRITE_SIZE, SPRITE_SIZE);
     d.draw_texture_pro(
         t,
