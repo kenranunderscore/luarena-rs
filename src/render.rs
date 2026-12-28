@@ -72,6 +72,10 @@ impl GameData {
     fn character(&mut self, meta: &character::Meta) -> &mut CharacterData {
         self.characters.get_mut(meta).unwrap()
     }
+
+    fn attack(&mut self, id: &AttackId) -> &mut AttackData {
+        self.attacks.get_mut(id).unwrap()
+    }
 }
 
 fn draw_line_in_direction(
@@ -250,7 +254,7 @@ impl GameRenderer {
                 self.state.character(&victim).hp -= ATTACK_DAMAGE;
             }
             GameEvent::AttackAdvanced(id, pos) => {
-                let attack = self.state.attacks.get_mut(&id).unwrap();
+                let attack = self.state.attack(&id);
                 attack.x = pos.x;
                 attack.y = pos.y;
             }
