@@ -46,13 +46,13 @@ struct AttackData {
 }
 
 impl CharacterData {
-    fn new(meta: &character::Meta, p: &Point) -> Self {
+    fn new(meta: &character::Meta, p: &Point, heading: f32) -> Self {
         Self {
             color: to_raylib_color(&meta.color),
             display_name: format!("{}", meta.display_name()),
             x: p.x,
             y: p.y,
-            heading: 0.0,
+            heading: heading,
             head_heading: 0.0,
             arms_heading: 0.0,
             frame: 0,
@@ -233,10 +233,11 @@ impl GameRenderer {
             }
             GameEvent::RoundStarted(_, characters) => {
                 self.state = GameData::default();
-                for (meta, pos) in characters.iter() {
-                    self.state
-                        .characters
-                        .insert(meta.clone(), CharacterData::new(&meta, &pos));
+                for (meta, init_state) in characters.iter() {
+                    self.state.characters.insert(
+                        meta.clone(),
+                        CharacterData::new(&meta, &init_state.pos, init_state.heading),
+                    );
                 }
             }
             GameEvent::RoundEnded(_) => {}

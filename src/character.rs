@@ -180,6 +180,12 @@ pub struct State {
     pub attack_cooldown: u8,
 }
 
+#[derive(Clone, Debug)]
+pub struct InitState {
+    pub pos: Point,
+    pub heading: f32,
+}
+
 impl State {
     pub fn new() -> Self {
         Self {
@@ -192,13 +198,12 @@ impl State {
         }
     }
 
-    // TODO: also randomize headings?
-    pub fn reset(&mut self, next_pos: Point) {
+    pub fn reset(&mut self, init_state: &InitState) {
         self.hp = settings::INITIAL_HP;
-        self.heading = 0.0;
+        self.heading = init_state.heading;
         self.head_heading = 0.0;
         self.arms_heading = 0.0;
-        self.pos = next_pos;
+        self.pos = init_state.pos.clone();
     }
 
     pub fn effective_head_heading(&self) -> f32 {

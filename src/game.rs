@@ -9,7 +9,7 @@ use rand::Rng;
 
 use crate::character::{self, Character, MovementDirection};
 use crate::config::BattleConfiguration;
-use crate::math_utils::{self, Point, Sector, HALF_PI};
+use crate::math_utils::{self, Point, Sector, HALF_PI, TWO_PI};
 use crate::settings::*;
 use crate::stats;
 
@@ -148,15 +148,15 @@ impl Game {
         self.round_state = RoundState::Ongoing;
         self.attacks = vec![];
         let mut characters = HashMap::new();
-        let rng = rand::thread_rng();
-        let randomized_positions = random_positions(self.characters.len(), rng);
-        for ((meta, character_state), p) in
-            self.characters.iter_mut().zip(randomized_positions.iter())
+        let mut rng = rand::thread_rng();
+        let init_states = random_initial_states(self.characters.len(), &mut rng);
+        for ((meta, character_state), init_state) in
+            self.characters.iter_mut().zip(init_states.iter())
         {
             // FIXME: it would be nice to change state later (as with the rest),
             // but that creates problems with the check for "round over"
-            character_state.reset(p.clone());
-            characters.insert(meta.clone(), p.clone());
+            character_state.reset(init_state);
+            characters.insert(meta.clone(), init_state.clone());
         }
         event_manager.init_round(round, characters);
         for (_, character) in self.impls.iter_mut() {
@@ -188,7 +188,7 @@ impl Game {
     }
 }
 
-fn random_positions(n: usize, mut rng: ThreadRng) -> Vec<Point> {
+fn random_initial_states(n: usize, rng: &mut ThreadRng) -> Vec<character::InitState> {
     let wall_dist = 20.0;
     let min = CHARACTER_RADIUS + wall_dist;
     let max_x = WIDTH as f32 - CHARACTER_RADIUS - wall_dist;
@@ -197,11 +197,17 @@ fn random_positions(n: usize, mut rng: ThreadRng) -> Vec<Point> {
     for _i in 0..n {
         loop {
             let new_p = Point {
-                x: rng.gen_range(min..max_x) as f32,
-                y: rng.gen_range(min..max_y) as f32,
+                x: rng.gen_range(min..max_x),
+                y: rng.gen_range(min..max_y),
             };
-            if !positions.iter().any(|p| characters_collide(p, &new_p)) {
-                positions.push(new_p);
+            if !positions
+                .iter()
+                .any(|s: &character::InitState| characters_collide(&s.pos, &new_p))
+            {
+                positions.push(character::InitState {
+                    heading: rng.gen_range(0.0..TWO_PI),
+                    pos: new_p,
+                });
                 break;
             }
         }
@@ -236,7 +242,7 @@ impl Delta {
 #[derive(Clone, Debug)]
 pub enum GameEvent {
     Tick(Tick),
-    RoundStarted(Round, HashMap<character::Meta, Point>),
+    RoundStarted(Round, HashMap<character::Meta, character::InitState>),
     RoundEnded(Option<character::Meta>),
     CharacterHeadTurned(character::Meta, f32),
     CharacterArmsTurned(character::Meta, f32),
@@ -494,7 +500,11 @@ impl EventManager {
         self.mode == EventRemembrance::Remember
     }
 
-    pub fn init_round(&mut self, round: Round, characters: HashMap<character::Meta, Point>) {
+    pub fn init_round(
+        &mut self,
+        round: Round,
+        characters: HashMap<character::Meta, character::InitState>,
+    ) {
         if self.remember_events() {
             self.all_events.push(self.current_events.clone());
         }
