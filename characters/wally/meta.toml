@@ -1,0 +1,9 @@
+name = "Wally"
+version = "0.1.0"
+id = "62932560-4337-455b-bfe1-8fdfa679da5d"
+entrypoint = "main.lua"
+
+[color]
+red = 200
+green = 200
+blue = 200
