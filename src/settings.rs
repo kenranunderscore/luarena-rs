@@ -12,4 +12,4 @@ pub const ATTACK_DAMAGE: f32 = 10.0;
 pub const ATTACK_COOLDOWN: u8 = 35;
 pub const WIDTH: i32 = 1600;
 pub const HEIGHT: i32 = 1200;
-pub const MAX_VELOCITY: f32 = 1.0;
+pub const MAX_VELOCITY: f32 = 2.0;
