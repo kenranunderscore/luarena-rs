@@ -11,6 +11,7 @@ struct MyState {
     ctx: wasmtime_wasi::WasiCtx,
     table: wasmtime_wasi::ResourceTable,
     display_name: String,
+    quiet: bool,
 }
 
 pub struct WasmImpl {
@@ -19,7 +20,11 @@ pub struct WasmImpl {
 }
 
 impl WasmImpl {
-    pub fn load(character_dir: &Path, meta: &meta::Meta) -> Result<Self, AddWasmCharacterError> {
+    pub fn load(
+        character_dir: &Path,
+        meta: &meta::Meta,
+        quiet: bool,
+    ) -> Result<Self, AddWasmCharacterError> {
         let engine = wasmtime::Engine::default();
         let file = character_dir.join(&meta.entrypoint);
         let component = wasmtime::component::Component::from_file(&engine, file)?;
@@ -33,6 +38,7 @@ impl WasmImpl {
                 ctx: builder.build(),
                 table: wasmtime_wasi::ResourceTable::new(),
                 display_name: meta.display_name(),
+                quiet: quiet,
             },
         );
         let bindings = Character::instantiate::<MyState>(&mut store, &component, &linker)?;
@@ -98,7 +104,9 @@ impl From<wasmtime::Error> for AddWasmCharacterError {
 
 impl CharacterImports for MyState {
     fn log(&mut self, msg: String) {
-        super::log_msg(&self.display_name, &msg);
+        if !self.quiet {
+            super::log_msg(&self.display_name, &msg);
+        }
     }
 }
 

@@ -8,6 +8,8 @@ pub struct BattleConfiguration {
     pub characters: Vec<PathBuf>,
     #[arg(short = 'r', long = "rounds", default_value_t = 10)]
     pub rounds: u16,
+    #[arg(short = 'q', long = "quiet", default_value_t = false)]
+    pub quiet: bool,
 }
 
 #[derive(clap::Parser, Debug)]

@@ -220,29 +220,31 @@ impl LuaImpl {
         Ok(res)
     }
 
-    fn register_lua_library(&self, meta: &meta::Meta) -> LuaResult<()> {
+    fn register_lua_library(&self, meta: &meta::Meta, quiet: bool) -> LuaResult<()> {
         let lua = &self.lua;
         let name = meta.display_name();
         let mut me = lua.create_table()?;
-        me.set(
-            "log",
+        let log = if quiet {
+            lua.load("return function(_) end").eval::<LuaFunction>()?
+        } else {
             lua.create_function(move |_, msg: LuaString| {
                 let msg = msg.to_str()?;
                 log_msg(&name, msg);
                 Ok(())
-            })?,
-        )?;
+            })?
+        };
+        me.set("log", log)?;
         register_commands(&mut me, lua)?;
         lua.globals().set("me", me)?;
         register_utils(lua)?;
         Ok(())
     }
 
-    pub fn load(character_dir: &Path, meta: &meta::Meta) -> LuaResult<Self> {
+    pub fn load(character_dir: &Path, meta: &meta::Meta, quiet: bool) -> LuaResult<Self> {
         let file = character_dir.join(&meta.entrypoint);
         let code = std::fs::read_to_string(file)?;
         let res = Self::new(&code)?;
-        res.register_lua_library(meta)?;
+        res.register_lua_library(meta, quiet)?;
         Ok(res)
     }
 }

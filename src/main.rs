@@ -33,7 +33,11 @@ fn main() -> Result<(), String> {
         } => {
             if headless {
                 // FIXME: get rid of unwraps
-                let mut game = Game::with_characters(&battle_configuration.characters).unwrap();
+                let mut game = Game::with_characters(
+                    &battle_configuration.characters,
+                    battle_configuration.quiet,
+                )
+                .unwrap();
                 let _ = run_game_headless(&mut game, battle_configuration).unwrap();
             } else {
                 with_gui(|writer, cancel| {
@@ -41,7 +45,8 @@ fn main() -> Result<(), String> {
                     let cancel = cancel.clone();
                     let battle_configuration = battle_configuration.clone();
                     std::thread::spawn(move || {
-                        let mut game = Game::with_characters(&character_dirs)?;
+                        let mut game =
+                            Game::with_characters(&character_dirs, battle_configuration.quiet)?;
                         let delay = Duration::from_millis(7);
                         run_game(&mut game, battle_configuration, &delay, writer, cancel)
                     })

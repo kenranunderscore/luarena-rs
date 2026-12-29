@@ -97,20 +97,31 @@ impl Game {
         }
     }
 
-    pub fn with_characters(character_dirs: &[PathBuf]) -> Result<Self, AddCharacterError> {
+    pub fn with_characters(
+        character_dirs: &[PathBuf],
+        quiet: bool,
+    ) -> Result<Self, AddCharacterError> {
         let mut game = Self::new();
-        game.add_characters(character_dirs)?;
+        game.add_characters(character_dirs, quiet)?;
         Ok(game)
     }
 
-    fn add_characters(&mut self, character_dirs: &[PathBuf]) -> Result<(), AddCharacterError> {
+    fn add_characters(
+        &mut self,
+        character_dirs: &[PathBuf],
+        quiet: bool,
+    ) -> Result<(), AddCharacterError> {
         for dir in character_dirs.iter() {
-            self.add_character(dir)?;
+            self.add_character(dir, quiet)?;
         }
         Ok(())
     }
 
-    fn add_character(&mut self, character_dir: &Path) -> Result<(), AddCharacterError> {
+    fn add_character(
+        &mut self,
+        character_dir: &Path,
+        quiet: bool,
+    ) -> Result<(), AddCharacterError> {
         let mut meta = character::Meta::from_toml_file(&character_dir.join("meta.toml"))
             .map_err(|e| AddCharacterError(e.0))?;
         let character_state = character::State::new();
@@ -119,10 +130,10 @@ impl Game {
         }
         let extension = meta.entrypoint.extension().and_then(|s| s.to_str());
         let implementation = match extension {
-            Some("lua") => character::lua::LuaImpl::load(character_dir, &meta)
+            Some("lua") => character::lua::LuaImpl::load(character_dir, &meta, quiet)
                 .map_err(|e| AddCharacterError(e.to_string()))
                 .map(|character_impl| Box::new(character_impl) as Box<dyn character::Impl>)?,
-            Some("wasm") => character::wasm::WasmImpl::load(character_dir, &meta)
+            Some("wasm") => character::wasm::WasmImpl::load(character_dir, &meta, quiet)
                 .map_err(|e| AddCharacterError(e.message))
                 .map(|character_impl| Box::new(character_impl) as Box<dyn character::Impl>)?,
             Some(unexpected) => {
@@ -898,8 +909,6 @@ pub fn run_round_headless(
             }
         }
     }
-    println!("GAME OVER");
-    stats_collector.print();
     Ok(())
 }
 
@@ -912,5 +921,7 @@ pub fn run_game_headless(
     for round in 1..=battle_configuration.rounds {
         run_round_headless(game, Round(round), &mut event_manager, &mut stats_collector)?;
     }
+    println!("GAME OVER");
+    stats_collector.print();
     Ok(())
 }
