@@ -37,6 +37,7 @@ interface handlers {
         turn-remaining: f32,
         head-turn-remaining: f32,
         arms-turn-remaining: f32,
+        distance-remaining: f32,
     }
 
     on-round-started: func(round: u16) -> list<command>;

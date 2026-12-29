@@ -34,6 +34,7 @@ impl<'a> IntoLua<'a> for &CurrentCharacterState {
         t.set("turn_remaining", self.turn_remaining)?;
         t.set("head_turn_remaining", self.head_turn_remaining)?;
         t.set("arms_turn_remaining", self.arms_turn_remaining)?;
+        t.set("distance_remaining", self.distance_remaining)?;
         Ok(LuaValue::Table(t))
     }
 }

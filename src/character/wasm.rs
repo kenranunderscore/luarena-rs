@@ -132,6 +132,7 @@ impl From<&super::CurrentCharacterState> for handlers::CharacterState {
             turn_remaining: value.turn_remaining,
             head_turn_remaining: value.head_turn_remaining,
             arms_turn_remaining: value.arms_turn_remaining,
+            distance_remaining: value.distance_remaining,
         }
     }
 }

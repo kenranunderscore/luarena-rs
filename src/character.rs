@@ -76,6 +76,7 @@ pub struct CurrentCharacterState {
     pub turn_remaining: f32,
     pub head_turn_remaining: f32,
     pub arms_turn_remaining: f32,
+    pub distance_remaining: f32,
 }
 
 impl CurrentCharacterState {
@@ -91,6 +92,7 @@ impl CurrentCharacterState {
             turn_remaining: intent.turn_angle,
             head_turn_remaining: intent.turn_head_angle,
             arms_turn_remaining: intent.turn_arms_angle,
+            distance_remaining: intent.distance,
         }
     }
 }
