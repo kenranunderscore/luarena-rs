@@ -583,17 +583,15 @@ fn advance_game_state(game: &mut Game, events: &[GameEvent]) {
                 None => game.round_state = RoundState::Draw,
             },
             GameEvent::CharacterPositionUpdated(id, delta) => {
-                let d;
                 {
                     let character = game.character_state(id);
                     let pos = &mut character.pos;
-                    d = pos.dist(&Point::zero()); // TODO: length of a Vec2
                     pos.x += delta.value.x;
                     pos.y += delta.value.y;
                 }
                 let lua_impl = game.character(id);
                 let distance = lua_impl.intent.distance;
-                lua_impl.intent.distance = f32::max(distance - d, 0.0);
+                lua_impl.intent.distance = f32::max(distance - delta.value.length(), 0.0);
             }
             GameEvent::CharacterTurned(id, delta) => {
                 let character = game.character_state(id);

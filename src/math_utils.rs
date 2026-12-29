@@ -37,6 +37,10 @@ impl Point {
         self.y = p.y;
     }
 
+    pub fn length(&self) -> f32 {
+        f32::sqrt(self.x * self.x + self.y * self.y)
+    }
+
     pub fn zero() -> Self {
         Self { x: 0.0, y: 0.0 }
     }
